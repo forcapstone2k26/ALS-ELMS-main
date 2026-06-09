@@ -80,5 +80,25 @@ export interface UserAccount {
   desc: string;
   avatar: string;
   password?: string;
+  section?: string;
+  subjects?: string[];
+}
+
+export interface AttendanceRecord {
+  id: string;
+  subject: string;
+  section: string;
+  date: string; // YYYY-MM-DD
+  records: Record<string, 'present' | 'absent' | 'late'>; // email -> status
+  lastUpdated?: any;
+}
+
+export interface StudentGrade {
+  id: string;
+  studentEmail: string;
+  studentName: string;
+  subject: string;
+  section: string;
+  score: number; // 0-100
 }
 

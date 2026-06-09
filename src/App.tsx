@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { PortalType, StudentTab, Lesson, UserAccount } from './types';
+import { PortalType, StudentTab, Lesson, UserAccount, AttendanceRecord, StudentGrade } from './types';
 import StudentHome from './components/StudentHome';
 import StudentLessons from './components/StudentLessons';
 import StudentProgress from './components/StudentProgress';
@@ -13,9 +13,16 @@ import { db } from './firebase';
 import { collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
 
 export const DEFAULT_ACCOUNTS: UserAccount[] = [
-  { email: 'alex@als.edu', role: 'student', name: 'Alex Johnson', label: 'Alex Johnson (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password' },
+  { email: 'alex@als.edu', role: 'student', name: 'Alex Johnson', label: 'Alex Johnson (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password', section: 'Section A', subjects: ['Mathematics', 'Science', 'English', 'Life Skills'] },
   { email: 'marcus@als.edu', role: 'teacher', name: 'Mentor Marcus', label: 'Mentor Marcus (Teacher)', desc: 'Regional Instructor (Region IV-A)', avatar: '🧑‍🏫', password: 'password' },
   { email: 'superintendent@als.edu', role: 'admin', name: 'Administrator Superintendent', label: 'Superintendent (Admin)', desc: 'Regional Operations Director', avatar: '🏢', password: 'password' },
+  { email: 'robert@als.edu', role: 'student', name: 'Robert Lim', label: 'Robert Lim (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password', section: 'Section A', subjects: ['Mathematics', 'Science'] },
+  { email: 'juan@als.edu', role: 'student', name: 'Juan Dela Cruz', label: 'Juan Dela Cruz (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password', section: 'Section A', subjects: ['Mathematics', 'English', 'Life Skills'] },
+  { email: 'maria@als.edu', role: 'student', name: 'Maria Clara', label: 'Maria Clara (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password', section: 'Section A', subjects: ['Science', 'English', 'Life Skills'] },
+  { email: 'ana@als.edu', role: 'student', name: 'Ana Santos', label: 'Ana Santos (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password', section: 'Section B', subjects: ['Mathematics', 'Science'] },
+  { email: 'cardo@als.edu', role: 'student', name: 'Cardo Dalisay', label: 'Cardo Dalisay (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password', section: 'Section B', subjects: ['Mathematics', 'Life Skills'] },
+  { email: 'jose@als.edu', role: 'student', name: 'Jose Rizal', label: 'Jose Rizal (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password', section: 'Section B', subjects: ['Science', 'English'] },
+  { email: 'andres@als.edu', role: 'student', name: 'Andres Bonifacio', label: 'Andres Bonifacio (Student)', desc: 'ALS Alternative Secondary Pathway', avatar: '🎓', password: 'password', section: 'Section B', subjects: ['English', 'Life Skills'] },
 ];
 
 interface SessionState {
@@ -27,6 +34,8 @@ interface SessionState {
 export default function App() {
   const [lessons, setLessons] = useState<Lesson[]>(MOCK_LESSONS);
   const [accounts, setAccounts] = useState<UserAccount[]>(DEFAULT_ACCOUNTS);
+  const [attendance, setAttendance] = useState<AttendanceRecord[]>([]);
+  const [grades, setGrades] = useState<StudentGrade[]>([]);
   const [session, setSession] = useState<SessionState | null>(() => {
     const saved = localStorage.getItem('als_session');
     return saved ? JSON.parse(saved) : null;
@@ -45,6 +54,15 @@ export default function App() {
         snapshot.forEach((doc) => {
           loadedAccounts.push(doc.data() as UserAccount);
         });
+        
+        // Ensure new default student accounts exist in Firestore
+        DEFAULT_ACCOUNTS.forEach(async (acc) => {
+          const exists = loadedAccounts.some(la => la.email.toLowerCase() === acc.email.toLowerCase());
+          if (!exists) {
+            await setDoc(doc(db, 'users', acc.email.toLowerCase()), acc);
+          }
+        });
+
         setAccounts(loadedAccounts);
       }
     });
@@ -65,6 +83,110 @@ export default function App() {
           loadedLessons.push(doc.data() as Lesson);
         });
         setLessons(loadedLessons);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Listen to attendance from Firestore with 10-day historical data seeder
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, 'attendance'), async (snapshot) => {
+      if (snapshot.empty) {
+        const subjects = ['Mathematics', 'Science', 'English', 'Life Skills'];
+        const sections = ['Section A', 'Section B'];
+        const students = DEFAULT_ACCOUNTS.filter(a => a.role === 'student');
+        
+        // Generate last 10 school days (excluding weekends)
+        const dates: string[] = [];
+        let d = new Date();
+        while (dates.length < 10) {
+          d.setDate(d.getDate() - 1);
+          const day = d.getDay();
+          if (day !== 0 && day !== 6) { // Not Sat/Sun
+            dates.push(d.toISOString().split('T')[0]);
+          }
+        }
+
+        for (const date of dates) {
+          for (const subject of subjects) {
+            for (const section of sections) {
+              const secStudents = students.filter(s => s.section === section && s.subjects?.includes(subject));
+              if (secStudents.length === 0) continue;
+
+              const records: Record<string, 'present' | 'absent' | 'late'> = {};
+              secStudents.forEach(s => {
+                const rand = Math.random();
+                if (s.email === 'robert@als.edu') {
+                  records[s.email] = rand < 0.55 ? 'present' : (rand < 0.90 ? 'absent' : 'late');
+                } else if (s.email === 'juan@als.edu') {
+                  records[s.email] = rand < 0.60 ? 'present' : (rand < 0.92 ? 'absent' : 'late');
+                } else {
+                  records[s.email] = rand < 0.85 ? 'present' : (rand < 0.95 ? 'late' : 'absent');
+                }
+              });
+
+              const id = `${subject.replace(/\s+/g, '')}_${section.replace(/\s+/g, '')}_${date}`;
+              await setDoc(doc(db, 'attendance', id), {
+                id,
+                subject,
+                section,
+                date,
+                records,
+                lastUpdated: new Date()
+              });
+            }
+          }
+        }
+      } else {
+        const loadedAttendance: AttendanceRecord[] = [];
+        snapshot.forEach((doc) => {
+          loadedAttendance.push(doc.data() as AttendanceRecord);
+        });
+        setAttendance(loadedAttendance);
+      }
+    });
+    return () => unsubscribe();
+  }, []);
+
+  // Listen to grades from Firestore with seeder
+  useEffect(() => {
+    const unsubscribe = onSnapshot(collection(db, 'grades'), async (snapshot) => {
+      if (snapshot.empty) {
+        const students = DEFAULT_ACCOUNTS.filter(a => a.role === 'student');
+        
+        const mockScores: Record<string, Record<string, number>> = {
+          'alex@als.edu': { 'Mathematics': 85, 'Science': 90, 'English': 88, 'Life Skills': 92 },
+          'robert@als.edu': { 'Mathematics': 58, 'Science': 62 },
+          'juan@als.edu': { 'Mathematics': 45, 'English': 72, 'Life Skills': 75 },
+          'maria@als.edu': { 'Science': 95, 'English': 98, 'Life Skills': 94 },
+          'ana@als.edu': { 'Mathematics': 82, 'Science': 88 },
+          'cardo@als.edu': { 'Mathematics': 72, 'Life Skills': 80 },
+          'jose@als.edu': { 'Science': 99, 'English': 96 },
+          'andres@als.edu': { 'English': 85, 'Life Skills': 89 }
+        };
+
+        for (const s of students) {
+          const studentScores = mockScores[s.email];
+          if (!studentScores) continue;
+
+          for (const [subject, score] of Object.entries(studentScores)) {
+            const id = `${s.email.replace(/[@.]/g, '_')}_${subject.replace(/\s+/g, '')}`;
+            await setDoc(doc(db, 'grades', id), {
+              id,
+              studentEmail: s.email,
+              studentName: s.name,
+              subject,
+              section: s.section,
+              score
+            });
+          }
+        }
+      } else {
+        const loadedGrades: StudentGrade[] = [];
+        snapshot.forEach((doc) => {
+          loadedGrades.push(doc.data() as StudentGrade);
+        });
+        setGrades(loadedGrades);
       }
     });
     return () => unsubscribe();
@@ -150,7 +272,7 @@ export default function App() {
             <span className="material-symbols-outlined text-2xl" style={{ fontVariationSettings: "'FILL' 1" }}>auto_stories</span>
           </div>
           <div>
-            <h1 className="text-lg font-black tracking-tight text-slate-900 leading-none">ALS Burgos E-LMS Broooooo!</h1>
+            <h1 className="text-lg font-black tracking-tight text-slate-900 leading-none">ALS Burgos</h1>
             <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wider mt-0.5">e-Learning Portal</p>
           </div>
         </div>
@@ -159,15 +281,15 @@ export default function App() {
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full sm:w-auto">
           <div className="flex items-center gap-2 bg-slate-50 border border-slate-100 px-3.5 py-1.5 rounded-xl text-xs">
             <div className={`w-2.5 h-2.5 rounded-full shrink-0 ${portal === 'admin' ? 'bg-emerald-500 animate-pulse' :
-                portal === 'teacher' ? 'bg-indigo-600' :
-                  'bg-[#FF9800]'
+              portal === 'teacher' ? 'bg-indigo-600' :
+                'bg-[#FF9800]'
               }`} />
             <span className="text-slate-455 font-bold block">Session:</span>
             <span className="text-slate-800 font-extrabold capitalize block">{session.name}</span>
             <span className="text-slate-300">|</span>
             <span className={`font-black uppercase tracking-wider text-[10px] ${portal === 'admin' ? 'text-emerald-600' :
-                portal === 'teacher' ? 'text-indigo-600' :
-                  'text-[#9c5a00]'
+              portal === 'teacher' ? 'text-indigo-600' :
+                'text-[#9c5a00]'
               }`}>
               {portal === 'teacher' ? 'Instructor' : portal}
             </span>
@@ -340,6 +462,9 @@ export default function App() {
               lessons={lessons}
               onAddLesson={handleAddLesson}
               onRemoveLesson={handleRemoveLesson}
+              accounts={accounts}
+              attendance={attendance}
+              grades={grades}
             />
           )}
 

@@ -105,7 +105,7 @@ export default function Login({ onLoginSuccess, accounts }: LoginProps) {
           <span className="material-symbols-outlined text-3xl" style={{ fontVariationSettings: "'FILL' 1" }}>auto_stories</span>
         </div>
         <div>
-          <h2 className="text-3xl font-black tracking-tight text-slate-900 leading-none">ALS Burgos Bro HAHA</h2>
+          <h2 className="text-3xl font-black tracking-tight text-slate-900 leading-none">ALS Burgos</h2>
           <p className="text-xs font-bold text-indigo-600 uppercase tracking-widest mt-1.5">Learning Management System</p>
           <p className="text-sm text-slate-500 mt-2">ALS Group BSIT(602)</p>
         </div>
