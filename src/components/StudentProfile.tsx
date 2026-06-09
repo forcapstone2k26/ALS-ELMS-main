@@ -1,6 +1,11 @@
 import React, { useState } from 'react';
+import { UserAccount } from '../types';
 
-export default function StudentProfile() {
+interface StudentProfileProps {
+  currentUser?: UserAccount;
+}
+
+export default function StudentProfile({ currentUser }: StudentProfileProps) {
   const [goals, setGoals] = useState([
     { id: 'g1', text: 'Finish Math Module 1 by Friday', completed: true },
     { id: 'g2', text: 'Complete 2 Science Quizzes', completed: false },
@@ -30,13 +35,36 @@ export default function StudentProfile() {
       {/* Header card representing Profile */}
       <div className="bg-gradient-to-r from-indigo-50 to-purple-50 p-6 rounded-2xl border border-slate-100 flex flex-col sm:flex-row items-center gap-6 shadow-sm">
         <div className="w-20 h-20 bg-indigo-100 rounded-full flex-shrink-0 flex items-center justify-center text-indigo-700 relative shadow-sm">
-          <span className="material-symbols-outlined text-4xl" style={{ fontVariationSettings: "'FILL' 1" }}>person</span>
+          <span className="text-2xl font-black">
+            {currentUser ? currentUser.name.split(' ').map(n => n[0]).join('').slice(0, 2) : '?'}
+          </span>
           <div className="absolute right-0 bottom-0 bg-emerald-500 w-5 h-5 rounded-full border-2 border-white flex items-center justify-center animate-pulse"></div>
         </div>
         <div className="text-center sm:text-left flex-1">
-          <h3 className="text-2xl font-black text-slate-800 leading-none">Alex Johnson</h3>
-          <p className="text-xs font-bold text-indigo-700 uppercase tracking-wider mt-1.5">ALS Alternative Secondary Pathway</p>
+          <h3 className="text-2xl font-black text-slate-800 leading-none">{currentUser?.name ?? 'Student Learner'}</h3>
+          <p className="text-xs font-bold text-indigo-700 uppercase tracking-wider mt-1.5">{currentUser?.desc ?? 'ALS Alternative Secondary Pathway'}</p>
           <p className="text-xs text-slate-400 mt-1">Student Learner • Joined April 2026</p>
+          {(currentUser?.section || currentUser?.gradeLevel || (currentUser?.subjects && currentUser.subjects.length > 0)) && (
+            <div className="flex flex-wrap gap-2 mt-3">
+              {currentUser?.section && (
+                <span className="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 text-[10px] font-bold px-2.5 py-1 rounded-full border border-indigo-100">
+                  <span className="material-symbols-outlined text-xs">group</span>
+                  {currentUser.section}
+                </span>
+              )}
+              {currentUser?.gradeLevel && (
+                <span className="inline-flex items-center gap-1 bg-purple-50 text-purple-700 text-[10px] font-bold px-2.5 py-1 rounded-full border border-purple-100">
+                  <span className="material-symbols-outlined text-xs">school</span>
+                  Grade Level {currentUser.gradeLevel}
+                </span>
+              )}
+              {currentUser?.subjects?.map(sub => (
+                <span key={sub} className="inline-flex items-center gap-1 bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-full border border-slate-200">
+                  {sub}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       </div>
 

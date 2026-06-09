@@ -1,13 +1,14 @@
 import { AVATAR_URLS } from '../data';
-import { StudentTab } from '../types';
+import { StudentTab, UserAccount } from '../types';
 
 interface StudentHomeProps {
   onTabChange: (tab: StudentTab) => void;
   coins: number;
   streakDays: number;
+  currentUser?: UserAccount;
 }
 
-export default function StudentHome({ onTabChange, coins, streakDays }: StudentHomeProps) {
+export default function StudentHome({ onTabChange, coins, streakDays, currentUser }: StudentHomeProps) {
   // Let's compute coin Milestone info dynamically
   const coinMilestoneGoal = 1050; // A milestone to unlock bonus material
   const progressPercent = Math.min(100, Math.round((coins / coinMilestoneGoal) * 100));
@@ -17,8 +18,25 @@ export default function StudentHome({ onTabChange, coins, streakDays }: StudentH
     <div className="space-y-6">
       {/* Welcome Message */}
       <section className="bg-slate-50 py-2">
-        <h1 className="text-3xl font-extrabold text-[#526069] tracking-tight">Hi, Alex!</h1>
+        <h1 className="text-3xl font-extrabold text-[#526069] tracking-tight">
+          Hi, {currentUser ? currentUser.name.split(' ')[0] : 'Learner'}!
+        </h1>
         <p className="text-base text-slate-500 mt-1">Ready to learn today? You&apos;re doing a great job!</p>
+        {(currentUser?.section || (currentUser?.subjects && currentUser.subjects.length > 0)) && (
+          <div className="flex flex-wrap gap-2 mt-2">
+            {currentUser?.section && (
+              <span className="inline-flex items-center gap-1 bg-indigo-50 text-indigo-700 text-[10px] font-bold px-2.5 py-1 rounded-full border border-indigo-100">
+                <span className="material-symbols-outlined text-xs">group</span>
+                {currentUser.section}
+              </span>
+            )}
+            {currentUser?.subjects?.map(sub => (
+              <span key={sub} className="inline-flex items-center gap-1 bg-slate-100 text-slate-600 text-[10px] font-bold px-2.5 py-1 rounded-full border border-slate-200">
+                {sub}
+              </span>
+            ))}
+          </div>
+        )}
       </section>
 
       {/* Main Dashboard Grid */}

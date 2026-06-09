@@ -172,6 +172,22 @@ export default function AdminDashboard({
   const [newAccPassword, setNewAccPassword] = useState('password');
   const [newAccRole, setNewAccRole] = useState<PortalType>('student');
   const [newAccDesc, setNewAccDesc] = useState('');
+  const [newAccSection, setNewAccSection] = useState('');
+  const [newAccGrade, setNewAccGrade] = useState<number | ''>('');
+  const [newAccSubjects, setNewAccSubjects] = useState<string[]>([]);
+
+  const ALS_SUBJECTS = [
+    { value: 'Science', label: '🧪 Science & Ecosystems' },
+    { value: 'Math', label: '🔢 Mathematics (ALS Path)' },
+    { value: 'English', label: '🗣️ English Communication' },
+    { value: 'Life Skills', label: '🛠️ Life Skills & Civics' },
+  ];
+
+  const toggleSubject = (value: string) => {
+    setNewAccSubjects(prev =>
+      prev.includes(value) ? prev.filter(s => s !== value) : [...prev, value]
+    );
+  };
 
   const handleCreateAccount = (e: React.FormEvent) => {
     e.preventDefault();
@@ -204,7 +220,10 @@ export default function AdminDashboard({
       label: `${newAccName.trim()} (${newAccRole.charAt(0).toUpperCase() + newAccRole.slice(1)})`,
       desc: newAccDesc.trim() || defaultDescs[newAccRole],
       avatar: defaultAvatars[newAccRole],
-      password: newAccPassword || 'password'
+      password: newAccPassword || 'password',
+      ...(newAccSection.trim() && { section: newAccSection.trim() }),
+      ...(newAccGrade !== '' && { gradeLevel: Number(newAccGrade) }),
+      ...(newAccSubjects.length > 0 && { subjects: newAccSubjects }),
     };
 
     onAddAccount(newAccount);
@@ -212,6 +231,9 @@ export default function AdminDashboard({
     setNewAccEmail('');
     setNewAccPassword('password');
     setNewAccDesc('');
+    setNewAccSection('');
+    setNewAccGrade('');
+    setNewAccSubjects([]);
     
     setNotification(`Successfully registered new ${newAccRole} account for ${newAccount.name}! 🔐`);
     setLogMessages(prev => [`Created dynamic Portal RBAC identity: ${newAccount.name} (${newAccount.email}) [${newAccRole.toUpperCase()}]`, ...prev]);
@@ -1036,6 +1058,70 @@ export default function AdminDashboard({
                 </div>
               </div>
 
+              {/* Section, Grade Level & Subjects — shown for student & teacher */}
+              {(newAccRole === 'student' || newAccRole === 'teacher') && (
+                <>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[11px] font-black text-slate-500 uppercase block mb-1">Section</label>
+                      <input
+                        type="text"
+                        value={newAccSection}
+                        onChange={(e) => setNewAccSection(e.target.value)}
+                        placeholder="e.g. Sampaguita, Section A"
+                        className="w-full bg-white border border-slate-200 focus:border-[#526069] rounded-xl p-3 text-xs outline-none font-semibold transition-all shadow-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="text-[11px] font-black text-slate-500 uppercase block mb-1">Grade Level</label>
+                      <select
+                        value={newAccGrade}
+                        onChange={(e) => setNewAccGrade(e.target.value === '' ? '' : Number(e.target.value))}
+                        className="w-full bg-white border border-slate-200 focus:border-[#526069] rounded-xl p-3 text-xs outline-none font-bold transition-all shadow-sm"
+                      >
+                        <option value="">— Select Grade —</option>
+                        <option value="1">Grade 1</option>
+                        <option value="2">Grade 2</option>
+                        <option value="3">Grade 3</option>
+                        <option value="4">Grade 4</option>
+                        <option value="5">Grade 5</option>
+                        <option value="6">Grade 6</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[11px] font-black text-slate-500 uppercase block mb-2">Subject Areas</label>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      {ALS_SUBJECTS.map((subj) => (
+                        <button
+                          key={subj.value}
+                          type="button"
+                          onClick={() => toggleSubject(subj.value)}
+                          className={`flex items-center gap-2 px-3 py-2 rounded-xl border text-[11px] font-bold transition-all cursor-pointer text-left ${
+                            newAccSubjects.includes(subj.value)
+                              ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                              : 'bg-white text-slate-600 border-slate-200 hover:border-indigo-300 hover:bg-indigo-50'
+                          }`}
+                        >
+                          <span className={`w-3.5 h-3.5 rounded border-2 flex items-center justify-center shrink-0 ${
+                            newAccSubjects.includes(subj.value) ? 'bg-white border-white' : 'border-slate-300'
+                          }`}>
+                            {newAccSubjects.includes(subj.value) && (
+                              <span className="text-indigo-600 text-[9px] font-black leading-none">✓</span>
+                            )}
+                          </span>
+                          {subj.label}
+                        </button>
+                      ))}
+                    </div>
+                    {newAccSubjects.length === 0 && (
+                      <p className="text-[10px] text-slate-400 mt-1.5">Select one or more subject areas for this account.</p>
+                    )}
+                  </div>
+                </>
+              )}
+
               <div>
                 <label className="text-[11px] font-black text-slate-500 uppercase block mb-1">Official Description / Organization</label>
                 <input
@@ -1089,6 +1175,26 @@ export default function AdminDashboard({
                         <span className="text-[10px] text-slate-400 block break-words mt-0.5">
                           {acc.desc}
                         </span>
+                        {/* Grade, Section & Subject badges */}
+                        {(acc.gradeLevel || acc.section || (acc.subjects && acc.subjects.length > 0)) && (
+                          <div className="flex flex-wrap gap-1 mt-1.5">
+                            {acc.gradeLevel && (
+                              <span className="bg-sky-50 text-sky-700 border border-sky-100 text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md">
+                                Grade {acc.gradeLevel}
+                              </span>
+                            )}
+                            {acc.section && (
+                              <span className="bg-violet-50 text-violet-700 border border-violet-100 text-[9px] font-black uppercase px-1.5 py-0.5 rounded-md">
+                                {acc.section}
+                              </span>
+                            )}
+                            {acc.subjects?.map(s => (
+                              <span key={s} className="bg-amber-50 text-amber-700 border border-amber-100 text-[9px] font-bold px-1.5 py-0.5 rounded-md">
+                                {s}
+                              </span>
+                            ))}
+                          </div>
+                        )}
                       </div>
                     </div>
 

@@ -318,16 +318,23 @@ export default function App() {
 
               <div className="space-y-6">
 
-                {/* Visual Avatar detail of Student Alex */}
-                <div className="flex items-center gap-3 p-2 rounded-xl bg-slate-50 border border-slate-100">
-                  <div className="w-10 h-10 rounded-full overflow-hidden shrink-0 bg-sky-200 border border-sky-400">
-                    <img src="https://lh3.googleusercontent.com/aida-public/AB6AXuAsGVNiVhzIPPMVolNChVsKKR6EuZO-WNMPVY327jCsYxFo2_StFMqQxK95ADWWmpRn--DsmqFtfktkBqJIy_ObTdq-CUxcisFdo9iuVOP57MsQi2NTpvgeb9c3vlIvy9AQUmjbMFh9yBV60KmHdy808Qt1fAF7jYgDul8K_Ffw11t9TKM9vPsEEsB_tQ4O_GFqcZrSAg5wCbV_ujHvudpXjwKJqvD2RML1SlM3E0n78_bcJNjkG-zVkkyrMBlVhs8GqJPhvl_cZqw" alt="Alex jacket avatar" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                  </div>
-                  <div className="min-w-0">
-                    <span className="font-black text-xs text-slate-800 block truncate">Alex Johnson</span>
-                    <span className="text-[10px] font-bold text-slate-400 block uppercase">Level 3 • Learner</span>
-                  </div>
-                </div>
+                {/* Visual Avatar detail of logged-in Student */}
+                {(() => {
+                  const currentUser = accounts.find(a => a.email.toLowerCase() === session.email.toLowerCase());
+                  return (
+                    <div className="flex items-center gap-3 p-2 rounded-xl bg-slate-50 border border-slate-100">
+                      <div className="w-10 h-10 rounded-full shrink-0 bg-indigo-100 border border-indigo-300 text-indigo-700 font-black flex items-center justify-center text-sm uppercase">
+                        {session.name.split(' ').map((n: string) => n[0]).join('').slice(0, 2)}
+                      </div>
+                      <div className="min-w-0">
+                        <span className="font-black text-xs text-slate-800 block truncate">{session.name}</span>
+                        <span className="text-[10px] font-bold text-slate-400 block uppercase">
+                          {currentUser?.section ? `${currentUser.section} • ` : ''}Learner
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Vertical Links list */}
                 <nav className="space-y-1.5">
@@ -414,47 +421,52 @@ export default function App() {
         {/* Portal Workspace View Router Area */}
         <main className="flex-1 p-6 md:p-8 max-w-7xl mx-auto w-full">
 
-          {portal === 'student' && (
-            <div className="space-y-6">
+          {portal === 'student' && (() => {
+            const currentUser = accounts.find(a => a.email.toLowerCase() === session.email.toLowerCase());
+            return (
+              <div className="space-y-6">
 
-              {/* Core Student Pages rendering */}
-              {studentTab === 'home' && (
-                <StudentHome
-                  onTabChange={(tab) => setStudentTab(tab)}
-                  coins={coins}
-                  streakDays={streakDays}
-                />
-              )}
+                {/* Core Student Pages rendering */}
+                {studentTab === 'home' && (
+                  <StudentHome
+                    onTabChange={(tab) => setStudentTab(tab)}
+                    coins={coins}
+                    streakDays={streakDays}
+                    currentUser={currentUser}
+                  />
+                )}
 
-              {studentTab === 'lessons' && (
-                <StudentLessons
-                  onTabChange={(tab) => setStudentTab(tab)}
-                  onSelectLesson={handleSelectLesson}
-                  lessons={lessons}
-                />
-              )}
+                {studentTab === 'lessons' && (
+                  <StudentLessons
+                    onTabChange={(tab) => setStudentTab(tab)}
+                    onSelectLesson={handleSelectLesson}
+                    lessons={lessons}
+                    currentUser={currentUser}
+                  />
+                )}
 
-              {studentTab === 'progress' && (
-                <StudentProgress
-                  onTabChange={(tab) => setStudentTab(tab)}
-                  coins={coins}
-                />
-              )}
+                {studentTab === 'progress' && (
+                  <StudentProgress
+                    onTabChange={(tab) => setStudentTab(tab)}
+                    coins={coins}
+                  />
+                )}
 
-              {studentTab === 'profile' && (
-                <StudentProfile />
-              )}
+                {studentTab === 'profile' && (
+                  <StudentProfile currentUser={currentUser} />
+                )}
 
-              {studentTab === 'learning' && (
-                <ActiveClassroom
-                  lesson={selectedLesson || lessons[0] || MOCK_LESSONS[0]}
-                  onAddCoins={handleRewardCoins}
-                  onClose={() => setStudentTab('home')}
-                />
-              )}
+                {studentTab === 'learning' && (
+                  <ActiveClassroom
+                    lesson={selectedLesson || lessons[0] || MOCK_LESSONS[0]}
+                    onAddCoins={handleRewardCoins}
+                    onClose={() => setStudentTab('home')}
+                  />
+                )}
 
-            </div>
-          )}
+              </div>
+            );
+          })()}
 
           {/* Teacher Portal Dashboard */}
           {portal === 'teacher' && (
@@ -465,6 +477,7 @@ export default function App() {
               accounts={accounts}
               attendance={attendance}
               grades={grades}
+              currentUser={accounts.find(a => a.email.toLowerCase() === session.email.toLowerCase())}
             />
           )}
 

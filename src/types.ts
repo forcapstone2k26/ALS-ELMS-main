@@ -81,6 +81,7 @@ export interface UserAccount {
   avatar: string;
   password?: string;
   section?: string;
+  gradeLevel?: number; // 1–6
   subjects?: string[];
 }
 

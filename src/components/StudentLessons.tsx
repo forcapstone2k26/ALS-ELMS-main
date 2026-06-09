@@ -1,35 +1,60 @@
 import { useState } from 'react';
-import { Lesson, StudentTab } from '../types';
+import { Lesson, StudentTab, UserAccount } from '../types';
 
 interface StudentLessonsProps {
   onTabChange: (tab: StudentTab) => void;
   onSelectLesson: (lesson: Lesson) => void;
   lessons: Lesson[];
+  currentUser?: UserAccount;
 }
 
-export default function StudentLessons({ onTabChange, onSelectLesson, lessons }: StudentLessonsProps) {
+export default function StudentLessons({ onTabChange, onSelectLesson, lessons, currentUser }: StudentLessonsProps) {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
 
-  // Filter lessons based on category selection and search query
+  // Build enrolled subjects set (empty = all allowed)
+  const enrolledSubjects: string[] = currentUser?.subjects ?? [];
+
+  // Map subject names from UserAccount format to Lesson category format
+  const subjectCategoryMap: Record<string, string> = {
+    'Mathematics': 'Math',
+    'Math': 'Math',
+    'Science': 'Science',
+    'English': 'English',
+    'Life Skills': 'Life Skills',
+  };
+  const enrolledCategories = enrolledSubjects.length > 0
+    ? [...new Set(enrolledSubjects.map(s => subjectCategoryMap[s] ?? s))]
+    : ['Math', 'Science', 'English', 'Life Skills'];
+
+  // Filter lessons based on category selection, search query, and enrolled subjects
   const filteredLessons = lessons.filter(l => {
-    // Exclude the 'learning-active' item representing active learning view unless they searchable
     if (l.id === 'learning-active') return false;
-    // Exclude Teacher blueprint direct modules
     if (l.assignedTo?.includes('Teachers')) return false;
 
+    // Only show lessons that belong to enrolled subjects (if subjects are assigned)
+    const subjectAllowed = enrolledSubjects.length === 0 || enrolledCategories.includes(l.category);
     const matchesCategory = selectedCategory ? l.category === selectedCategory : true;
-    const matchesSearch = l.title.toLowerCase().includes(searchQuery.toLowerCase()) || 
+    const matchesSearch = l.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           l.description.toLowerCase().includes(searchQuery.toLowerCase()) ||
                           l.category.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesCategory && matchesSearch;
+    return subjectAllowed && matchesCategory && matchesSearch;
   });
 
+  // Live lesson counts per category (among allowed lessons)
+  const countForCategory = (cat: string) =>
+    lessons.filter(l =>
+      l.id !== 'learning-active' &&
+      !l.assignedTo?.includes('Teachers') &&
+      l.category === cat &&
+      (enrolledSubjects.length === 0 || enrolledCategories.includes(cat))
+    ).length;
+
   const categories = [
-    { title: 'Math', count: '12', icon: 'calculate', colorClass: 'bg-indigo-50 border-indigo-100 hover:border-indigo-300 text-indigo-700', activeClass: 'ring-2 ring-indigo-500' },
-    { title: 'Science', count: '8', icon: 'biotech', colorClass: 'bg-emerald-50 border-emerald-100 hover:border-emerald-300 text-emerald-700', activeClass: 'ring-2 ring-emerald-500' },
-    { title: 'English', count: '15', icon: 'translate', colorClass: 'bg-amber-50 border-amber-100 hover:border-amber-300 text-amber-700', activeClass: 'ring-2 ring-amber-500' },
-    { title: 'Life Skills', count: '10', icon: 'volunteer_activism', colorClass: 'bg-rose-50 border-rose-100 hover:border-rose-300 text-rose-700', activeClass: 'ring-2 ring-rose-500' }
+    { title: 'Math', icon: 'calculate', colorClass: 'bg-indigo-50 border-indigo-100 hover:border-indigo-300 text-indigo-700', activeClass: 'ring-2 ring-indigo-500' },
+    { title: 'Science', icon: 'biotech', colorClass: 'bg-emerald-50 border-emerald-100 hover:border-emerald-300 text-emerald-700', activeClass: 'ring-2 ring-emerald-500' },
+    { title: 'English', icon: 'translate', colorClass: 'bg-amber-50 border-amber-100 hover:border-amber-300 text-amber-700', activeClass: 'ring-2 ring-amber-500' },
+    { title: 'Life Skills', icon: 'volunteer_activism', colorClass: 'bg-rose-50 border-rose-100 hover:border-rose-300 text-rose-700', activeClass: 'ring-2 ring-rose-500' }
   ];
 
   return (
@@ -37,10 +62,23 @@ export default function StudentLessons({ onTabChange, onSelectLesson, lessons }:
       
       {/* Welcome & Search Section */}
       <section className="space-y-3">
-        <h2 className="text-3xl font-extrabold text-slate-800 tracking-tight leading-none leading-tight md:text-4xl">
-          What do you want to learn today?
-        </h2>
+        <div className="flex flex-wrap items-center gap-3">
+          <h2 className="text-3xl font-extrabold text-slate-800 tracking-tight leading-none md:text-4xl">
+            What do you want to learn today?
+          </h2>
+          {currentUser?.gradeLevel && (
+            <span className="inline-flex items-center gap-1.5 bg-indigo-600 text-white text-[11px] font-black px-3 py-1 rounded-full shadow-sm">
+              <span className="material-symbols-outlined text-xs">military_tech</span>
+              Grade Level {currentUser.gradeLevel}
+            </span>
+          )}
+        </div>
         <p className="text-base text-slate-500 leading-normal">Find a lesson and start your adventure.</p>
+        {enrolledSubjects.length > 0 && (
+          <p className="text-xs text-indigo-700 font-semibold">
+            Showing lessons for your enrolled subjects: <span className="font-black">{enrolledSubjects.join(' • ')}</span>
+          </p>
+        )}
       </section>
 
       {/* Search Input */}
@@ -69,21 +107,33 @@ export default function StudentLessons({ onTabChange, onSelectLesson, lessons }:
       <section className="grid grid-cols-2 md:grid-cols-4 gap-4">
         {categories.map((cat) => {
           const isSelected = selectedCategory === cat.title;
+          const isEnrolled = enrolledCategories.includes(cat.title);
+          const liveCount = countForCategory(cat.title);
           return (
             <button
               key={cat.title}
-              onClick={() => setSelectedCategory(isSelected ? null : cat.title)}
-              className={`flex flex-col items-center p-6 bg-white rounded-xl border border-slate-100 shadow-sm active:scale-95 transition-all group relative overflow-hidden ${cat.colorClass} ${isSelected ? cat.activeClass : ''}`}
+              onClick={() => isEnrolled ? setSelectedCategory(isSelected ? null : cat.title) : undefined}
+              disabled={!isEnrolled}
+              className={`flex flex-col items-center p-6 bg-white rounded-xl border border-slate-100 shadow-sm transition-all group relative overflow-hidden
+                ${isEnrolled ? `${cat.colorClass} active:scale-95 cursor-pointer` : 'opacity-35 grayscale cursor-not-allowed'}
+                ${isSelected ? cat.activeClass : ''}`}
             >
               <div className="w-14 h-14 bg-white rounded-full flex items-center justify-center mb-3 group-hover:scale-110 transition-transform shadow-sm shrink-0">
                 <span className="material-symbols-outlined text-[32px]">{cat.icon}</span>
               </div>
               <span className="text-base font-extrabold tracking-tight block">{cat.title}</span>
-              <span className="text-[12px] font-bold text-slate-400 block mt-0.5">{cat.count} Lessons</span>
-              
+              <span className="text-[12px] font-bold text-slate-400 block mt-0.5">
+                {isEnrolled ? `${liveCount} Lesson${liveCount !== 1 ? 's' : ''}` : 'Not Enrolled'}
+              </span>
+
               {isSelected && (
                 <div className="absolute top-2 right-2 flex items-center justify-center w-5 h-5 rounded-full bg-slate-800 text-white">
                   <span className="material-symbols-outlined text-xs">check</span>
+                </div>
+              )}
+              {!isEnrolled && (
+                <div className="absolute top-2 right-2">
+                  <span className="material-symbols-outlined text-sm text-slate-400">lock</span>
                 </div>
               )}
             </button>

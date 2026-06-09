@@ -11,6 +11,7 @@ interface TeacherDashboardProps {
   accounts: UserAccount[];
   attendance: AttendanceRecord[];
   grades: StudentGrade[];
+  currentUser?: UserAccount;
 }
 
 export default function TeacherDashboard({ 
@@ -19,7 +20,8 @@ export default function TeacherDashboard({
   onRemoveLesson,
   accounts,
   attendance,
-  grades
+  grades,
+  currentUser
 }: TeacherDashboardProps) {
   const [insights, setInsights] = useState<StudentInsight[]>(MOCK_STUDENT_INSIGHTS);
   const [curriculumModules, setCurriculumModules] = useState([
@@ -188,8 +190,8 @@ export default function TeacherDashboard({
       <div className="bg-[#526069] text-white p-6 rounded-2xl flex flex-col md:flex-row md:items-center justify-between gap-6 shadow-sm">
         <div>
           <span className="text-[10px] font-extrabold uppercase tracking-widest text-[#FF9800]">Teacher Hub</span>
-          <h2 className="text-2xl font-black tracking-tight leading-none mt-1">Mentor Marcus</h2>
-          <p className="text-xs text-slate-300 mt-1">Instructor • Alternative Secondary Pathway • Region IV-A</p>
+          <h2 className="text-2xl font-black tracking-tight leading-none mt-1">{currentUser?.name ?? 'Instructor'}</h2>
+          <p className="text-xs text-slate-300 mt-1">{currentUser?.desc ?? 'Instructor • Alternative Secondary Pathway'}</p>
         </div>
 
         <div className="flex gap-4">
